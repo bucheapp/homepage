@@ -1,5 +1,6 @@
 
 import "./App.css";
+import GameCanvas from "./game/Game";
 
 const skills = [
   {
@@ -91,6 +92,7 @@ function App() {
         </div>
 
         <div className="game-container">
+          <GameCanvas />
         </div>
       </section>
 
