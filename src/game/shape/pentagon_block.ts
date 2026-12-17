@@ -11,7 +11,8 @@ export class PentagonBlock extends Block {
     fillColor: number = 0xF5F5F5,
     lineColor: number = 0xD3D3D3,
     canRotate = true,
-    initialAngle: number = 0
+    initialAngle: number = 0,
+    hasCollision = true
   ) {
     const radiusX = width / 2;
     const radiusY = height / 2;
@@ -40,7 +41,8 @@ export class PentagonBlock extends Block {
       },
       data.graphics,
       canRotate,
-      initialAngle
+      initialAngle,
+      hasCollision
     );
   }
 }

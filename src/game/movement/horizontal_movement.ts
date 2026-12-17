@@ -55,4 +55,9 @@ export class HorizontalMovement implements MovementStrategy {
     shape.x += offset - this.previousOffset;
     this.previousOffset = offset;
   }
+
+  reset(): void {
+    this.previousOffset = 0;
+    this.travelledDistance = 0;
+  }
 }

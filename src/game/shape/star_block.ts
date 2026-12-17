@@ -13,7 +13,8 @@ export class StarBlock extends Block {
     canRotate = true,
     pointCount = 5,
     innerRadiusRatio = 0.45,
-    initialAngle: number = 0
+    initialAngle: number = 0,
+    hasCollision = true
   ) {
     const radiusX = width / 2;
     const radiusY = height / 2;
@@ -47,7 +48,8 @@ export class StarBlock extends Block {
       },
       data.graphics,
       canRotate,
-      initialAngle
+      initialAngle,
+      hasCollision
     );
   }
 }

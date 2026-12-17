@@ -14,7 +14,8 @@ export class ArrowBlock extends Block {
     lineColor: number = 0xD3D3D3,
     direction: ArrowDirection = "right",
     canRotate = true,
-    initialAngle: number = 0
+    initialAngle: number = 0,
+    hasCollision = true
   ) {
     const points = [
       { x: 0, y: height * 0.35 },
@@ -44,7 +45,8 @@ export class ArrowBlock extends Block {
       },
       data.graphics,
       canRotate,
-      initialAngle
+      initialAngle,
+      hasCollision
     );
   }
 }

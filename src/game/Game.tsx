@@ -2,12 +2,54 @@ import { useEffect, useRef } from "react";
 import { Application, Container, Graphics } from "pixi.js";
 import "./Game.css";
 import { Player } from "./player";
-import { GAME_SIZE } from "./settings";
+import { GAME_RESTART_Y, GAME_SIZE } from "./settings";
 import { Block } from "./shape/block";
+import { Flag } from "./shape/flag";
 import { loadMap } from "./map";
+
+type Checkpoint = {
+  x: number;
+  y: number;
+  flagId: number;
+};
+
+const CHECKPOINT_STORAGE_KEY = "homepage-game-checkpoint";
+const BACKGROUND_SPACING = 90;
+
+const readCheckpoint = (): Checkpoint | null => {
+  const storedValue = window.localStorage.getItem(CHECKPOINT_STORAGE_KEY);
+  if (storedValue === null) return null;
+
+  const value: unknown = JSON.parse(storedValue);
+  if (
+    typeof value !== "object" ||
+    value === null ||
+    !("x" in value) ||
+    !("y" in value) ||
+    !("flagId" in value) ||
+    typeof value.x !== "number" ||
+    !Number.isFinite(value.x) ||
+    typeof value.y !== "number" ||
+    !Number.isFinite(value.y) ||
+    typeof value.flagId !== "number" ||
+    !Number.isInteger(value.flagId)
+  ) {
+    throw new TypeError("Stored game checkpoint is invalid.");
+  }
+
+  return { x: value.x, y: value.y, flagId: value.flagId };
+};
+
+const saveCheckpoint = (checkpoint: Checkpoint): void => {
+  window.localStorage.setItem(
+    CHECKPOINT_STORAGE_KEY,
+    JSON.stringify(checkpoint)
+  );
+};
 
 const Game = () => {
   const containerRef = useRef<HTMLDivElement>(null);
+  const restartHandlerRef = useRef<() => void>(() => {});
 
   useEffect(() => {
     let app: Application | null = null;
@@ -31,7 +73,8 @@ const Game = () => {
       try {
         const loadedBlocks = await loadMap();
         blocks.push(...loadedBlocks);
-        
+        const checkpoint = readCheckpoint();
+
         await pixiApp.init({
           width: GAME_SIZE.width,
           height: GAME_SIZE.height,
@@ -48,25 +91,32 @@ const Game = () => {
 
         element.appendChild(pixiApp.canvas);
 
+        const backgroundLayer = new Container();
         const world = new Container();
         const playerLayer = new Container();
+        const backgroundPattern = new Graphics();
 
-        pixiApp.stage.addChild(world);
-        pixiApp.stage.addChild(playerLayer);
+        backgroundLayer.addChild(backgroundPattern);
+        pixiApp.stage.addChild(backgroundLayer, world, playerLayer);
 
-        const background = new Graphics()
-          .rect(0, 0, GAME_SIZE.width, GAME_SIZE.height)
-          .fill("#111827");
-
-        world.addChild(background);
-
-        const player = new Player();
+        const player = new Player(
+          checkpoint ? { x: checkpoint.x, y: checkpoint.y } : undefined
+        );
         playerLayer.addChild(player.getShape());
-
-
 
         for (const block of blocks) {
           world.addChild(block.getShape());
+        }
+
+        const flags = blocks.filter(
+          (block): block is Flag => block instanceof Flag
+        );
+        let activeCheckpointId = checkpoint?.flagId ?? null;
+        let savedCheckpointPosition = checkpoint
+          ? { x: checkpoint.x, y: checkpoint.y }
+          : null;
+        for (const flag of flags) {
+          flag.setActive(flag.getCheckpointId() === activeCheckpointId);
         }
 
         const worldScroll = { x: 0, y: 0 };
@@ -88,6 +138,39 @@ const Game = () => {
             viewOffsetX - worldScroll.x * viewScale,
             viewOffsetY - worldScroll.y * viewScale
           );
+        };
+
+        const updateBackground = () => {
+          const offsetX =
+            ((-worldScroll.x % BACKGROUND_SPACING) + BACKGROUND_SPACING) %
+            BACKGROUND_SPACING;
+          const offsetY =
+            ((-worldScroll.y % BACKGROUND_SPACING) + BACKGROUND_SPACING) %
+            BACKGROUND_SPACING;
+
+          backgroundPattern.clear()
+            .rect(0, 0, GAME_SIZE.width, GAME_SIZE.height)
+            .fill("#111827");
+
+          for (
+            let x = offsetX - BACKGROUND_SPACING;
+            x < GAME_SIZE.width + BACKGROUND_SPACING;
+            x += BACKGROUND_SPACING
+          ) {
+            for (
+              let y = offsetY - BACKGROUND_SPACING;
+              y < GAME_SIZE.height + BACKGROUND_SPACING;
+              y += BACKGROUND_SPACING
+            ) {
+              backgroundPattern
+                .moveTo(x, y - BACKGROUND_SPACING / 2)
+                .lineTo(x + BACKGROUND_SPACING / 2, y)
+                .lineTo(x, y + BACKGROUND_SPACING / 2)
+                .lineTo(x - BACKGROUND_SPACING / 2, y)
+                .closePath()
+                .stroke({ color: 0xffffff, alpha: 0.13, width: 1 });
+            }
+          }
         };
 
         const handlePointerLeave = () => {
@@ -121,43 +204,20 @@ const Game = () => {
           mousePosition = { x, y };
         };
 
-        pixiApp.canvas.addEventListener(
-          "pointermove",
-          handlePointerMove
-        );
-
-        pixiApp.canvas.addEventListener(
-          "pointerenter",
-          handlePointerMove
-        );
-
-        pixiApp.canvas.addEventListener(
-          "pointerleave",
-          handlePointerLeave
-        );
+        pixiApp.canvas.addEventListener("pointermove", handlePointerMove);
+        pixiApp.canvas.addEventListener("pointerenter", handlePointerMove);
+        pixiApp.canvas.addEventListener("pointerleave", handlePointerLeave);
 
         removePointerListeners = () => {
-          pixiApp.canvas.removeEventListener(
-            "pointermove",
-            handlePointerMove
-          );
-
-          pixiApp.canvas.removeEventListener(
-            "pointerenter",
-            handlePointerMove
-          );
-
-          pixiApp.canvas.removeEventListener(
-            "pointerleave",
-            handlePointerLeave
-          );
+          pixiApp.canvas.removeEventListener("pointermove", handlePointerMove);
+          pixiApp.canvas.removeEventListener("pointerenter", handlePointerMove);
+          pixiApp.canvas.removeEventListener("pointerleave", handlePointerLeave);
         };
 
         const resize = () => {
           if (destroyed) return;
 
           const rect = element.getBoundingClientRect();
-
           const width = rect.width;
           const height = rect.height;
 
@@ -170,49 +230,63 @@ const Game = () => {
 
           pixiApp.renderer.resize(width, height);
 
+          backgroundLayer.scale.set(viewScale);
           world.scale.set(viewScale);
           playerLayer.scale.set(viewScale);
 
-          viewOffsetX =
-            (width - GAME_SIZE.width * viewScale) / 2;
+          viewOffsetX = (width - GAME_SIZE.width * viewScale) / 2;
+          viewOffsetY = (height - GAME_SIZE.height * viewScale) / 2;
 
-          viewOffsetY =
-            (height - GAME_SIZE.height * viewScale) / 2;
-
+          backgroundLayer.position.set(viewOffsetX, viewOffsetY);
           updateWorldTransform();
-
-          playerLayer.position.set(
-            viewOffsetX,
-            viewOffsetY
-          );
+          updateBackground();
+          playerLayer.position.set(viewOffsetX, viewOffsetY);
         };
 
         resizeObserver = new ResizeObserver(resize);
         resizeObserver.observe(element);
-
         resize();
 
+        const initialPlayerPosition = player.getWorldPosition();
+        const resetGame = () => {
+          selectedBlock?.holdAngle();
+          selectedBlock = null;
+
+          for (const block of blocks) {
+            block.reset();
+          }
+
+          for (const flag of flags) {
+            flag.setActive(flag.getCheckpointId() === activeCheckpointId);
+          }
+
+          const resetPosition = savedCheckpointPosition ?? initialPlayerPosition;
+          player.reset(resetPosition);
+          const playerWorldPosition = player.getWorldPosition();
+          const playerScreenPosition = player.getScreenPosition();
+          worldScroll.x = playerWorldPosition.x - playerScreenPosition.x;
+          worldScroll.y = playerWorldPosition.y - playerScreenPosition.y;
+          updateWorldTransform();
+          updateBackground();
+        };
+
+        restartHandlerRef.current = resetGame;
+
         pixiApp.ticker.add((ticker) => {
-          const deltaSeconds = Math.min(
-            ticker.deltaMS / 1000,
-            0.05
-          );
+          const deltaSeconds = Math.min(ticker.deltaMS / 1000, 0.05);
 
           for (const block of blocks) {
             block.calculate(deltaSeconds);
           }
 
           const playerCenter = player.getWorldPosition();
-
           let nearestBlock: Block | null = null;
           let nearestDistance = Infinity;
 
           for (const candidate of blocks) {
-            const distance = candidate.getDistanceToBoundary(
-              world,
-              playerCenter
-            );
+            if (!candidate.getHasCollision()) continue;
 
+            const distance = candidate.getDistanceToBoundary(world, playerCenter);
             if (distance < nearestDistance) {
               nearestBlock = candidate;
               nearestDistance = distance;
@@ -223,7 +297,7 @@ const Game = () => {
             selectedBlock?.holdAngle();
             selectedBlock = nearestBlock;
           }
-          
+
           if (
             pointerInside &&
             mousePosition &&
@@ -248,11 +322,8 @@ const Game = () => {
               )
             );
 
-            const targetAngle =
-              -Math.PI / 6 * horizontal * vertical;
-
             selectedBlock.setTargetAngle(
-              targetAngle,
+              -Math.PI / 6 * horizontal * vertical,
               deltaSeconds
             );
           } else if (
@@ -262,42 +333,55 @@ const Game = () => {
             selectedBlock.holdAngle();
           }
 
-          player.update(
-            deltaSeconds,
-            blocks,
-            world
-          );
+          player.update(deltaSeconds, blocks, world);
 
-          const updatedPlayerPosition =
-            player.getWorldPosition();
+          if (player.getY() > GAME_RESTART_Y) {
+            resetGame();
+            return;
+          }
 
-          const playerScreenPosition =
-            player.getScreenPosition();
+          const updatedPlayerPosition = player.getWorldPosition();
+          for (const flag of flags) {
+            const distance = flag.getDistanceToBoundary(
+              world,
+              updatedPlayerPosition
+            );
+            if (
+              distance <= player.getRadius() &&
+              flag.getCheckpointId() !== activeCheckpointId
+            ) {
+              activeCheckpointId = flag.getCheckpointId();
+              savedCheckpointPosition = updatedPlayerPosition;
+              for (const checkpointFlag of flags) {
+                checkpointFlag.setActive(
+                  checkpointFlag === flag
+                );
+              }
+              saveCheckpoint({
+                ...updatedPlayerPosition,
+                flagId: activeCheckpointId,
+              });
+            }
+          }
 
+          const playerScreenPosition = player.getScreenPosition();
           worldScroll.x =
-            updatedPlayerPosition.x -
-            playerScreenPosition.x;
-
+            updatedPlayerPosition.x - playerScreenPosition.x;
           worldScroll.y =
-            updatedPlayerPosition.y -
-            playerScreenPosition.y;
+            updatedPlayerPosition.y - playerScreenPosition.y;
 
           updateWorldTransform();
+          updateBackground();
         });
 
       } catch (error) {
-        console.error(
-          "PixiJS initialization error:",
-          error
-        );
+        console.error("PixiJS initialization error:", error);
       }
     };
 
     const observer = new IntersectionObserver(
       (entries) => {
-        if (
-          entries.some((entry) => entry.isIntersecting)
-        ) {
+        if (entries.some((entry) => entry.isIntersecting)) {
           observer.disconnect();
           init();
         }
@@ -310,14 +394,13 @@ const Game = () => {
     );
 
     const element = containerRef.current;
-
     if (element) {
       observer.observe(element);
     }
 
     return () => {
       destroyed = true;
-
+      restartHandlerRef.current = () => {};
       observer.disconnect();
 
       resizeObserver?.disconnect();
@@ -334,10 +417,16 @@ const Game = () => {
   }, []);
 
   return (
-    <div
-      ref={containerRef}
-      className="game-canvas"
-    />
+    <div className="game-root">
+      <button
+        type="button"
+        className="game-restart"
+        onClick={() => restartHandlerRef.current()}
+      >
+        Restart
+      </button>
+      <div ref={containerRef} className="game-canvas" />
+    </div>
   );
 };
 

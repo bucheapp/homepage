@@ -25,10 +25,11 @@ export class Player extends Model {
   private angle: number;
   private radius: number;
   private worldPosition: Vector;
+  private readonly initialWorldPosition: Vector;
   private velocity: Vector;
   private angularVelocity: number;
 
-  constructor() {
+  constructor(startPosition?: Vector) {
     super();
 
     const blank = GAME_SIZE.height * 0.1;
@@ -43,11 +44,12 @@ export class Player extends Model {
 
     const screenX = GAME_SIZE.width / 2;
     const screenY = GAME_SIZE.height - blank - height / 2;
-    const worldPosition = DEBUG_SETTINGS.debug_mode
+    const worldPosition = startPosition ?? (DEBUG_SETTINGS.debug_mode
       ? DEBUG_SETTINGS.position
-      : { x: screenX, y: screenY };
+      : { x: screenX, y: screenY });
 
     this.worldPosition = { ...worldPosition };
+    this.initialWorldPosition = { ...worldPosition };
     this.shape = new Container();
 
     const x = screenX;
@@ -152,7 +154,9 @@ export class Player extends Model {
           const tangentVelocity =
             relativeVelocity.x * surface.tangent.x
             + relativeVelocity.y * surface.tangent.y;
-          const adjustedNormalVelocity = Math.max(0, normalVelocity);
+          const adjustedNormalVelocity = surface.normal.y < 0
+            ? Math.max(0, normalVelocity)
+            : Math.abs(normalVelocity);
           const adjustedTangentVelocity =
             tangentVelocity * Math.exp(-FRICTION * step);
 
@@ -207,6 +211,18 @@ export class Player extends Model {
     return this.worldPosition.y;
   }
 
+  getRadius(): number {
+    return this.radius;
+  }
+
+  reset(position: Vector = this.initialWorldPosition): void {
+    this.worldPosition = { ...position };
+    this.velocity = { x: 0, y: 0 };
+    this.angularVelocity = 3;
+    this.angle = 0;
+    this.shape.rotation = 0;
+  }
+
   private integrateRotation(deltaSeconds: number): void {
     this.rotate(this.angularVelocity * deltaSeconds);
   }
@@ -227,6 +243,8 @@ export class Player extends Model {
     const contacts: Contact[] = [];
 
     for (const block of blocks) {
+      if (!block.getHasCollision()) continue;
+
       const surface = block.getContactSurface(coordinateSpace, position);
       const distance = block.getSignedDistance(surface, position);
 

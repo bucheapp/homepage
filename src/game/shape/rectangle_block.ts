@@ -11,7 +11,8 @@ export class RectangleBlock extends Block {
     fillColor: number = 0xF5F5F5,
     lineColor: number = 0xD3D3D3,
     canRotate = true,
-    initialAngle: number = 0
+    initialAngle: number = 0,
+    hasCollision = true
   ) {
     const halfWidth = width / 2;
     const halfHeight = height / 2;
@@ -48,7 +49,8 @@ export class RectangleBlock extends Block {
       },
       graphics,
       canRotate,
-      initialAngle
+      initialAngle,
+      hasCollision
     );
   }
 }

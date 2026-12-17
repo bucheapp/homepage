@@ -12,6 +12,7 @@ import { PentagonBlock } from "./shape/pentagon_block";
 import { RectangleBlock } from "./shape/rectangle_block";
 import { StarBlock } from "./shape/star_block";
 import { TriangleBlock } from "./shape/triangle_block";
+import { Flag } from "./shape/flag";
 
 export const loadMap = async (): Promise<Block[]> => {
   const response = await fetch(
@@ -26,10 +27,29 @@ export const loadMap = async (): Promise<Block[]> => {
   const objects = data["objects"];
   const blocks: Block[] = [];
 
-  for (let object of objects) {
+  for (const [objectIndex, object] of objects.entries()) {
+    const collisionOption = object["hasCollision"];
+    if (
+      collisionOption !== undefined &&
+      typeof collisionOption !== "boolean"
+    ) {
+      throw new TypeError(
+        `Object ${objectIndex} has an invalid hasCollision value.`
+      );
+    }
+    const hasCollision = collisionOption ?? true;
     let block: Block;
 
-    if (object["name"] == "Rectangle") {
+    if (object["name"] == "Flag") {
+      block = new Flag(
+        object["x"],
+        object["y"],
+        object["canRotate"] ?? false,
+        object["initialAngle"] ?? 0,
+        false,
+        objectIndex
+      );
+    } else if (object["name"] == "Rectangle") {
       block = new RectangleBlock(
         object["x"],
         object["y"],
@@ -39,7 +59,8 @@ export const loadMap = async (): Promise<Block[]> => {
         parseInt(object["fillColor"], 16),
         parseInt(object["lineColor"], 16),
         object["canRotate"],
-        object["initialAngle"]
+        object["initialAngle"],
+        hasCollision
       );
     } else if (object["name"] == "Triangle") {
       block = new TriangleBlock(
@@ -51,7 +72,8 @@ export const loadMap = async (): Promise<Block[]> => {
         parseInt(object["fillColor"], 16),
         parseInt(object["lineColor"], 16),
         object["canRotate"],
-        object["initialAngle"]
+        object["initialAngle"],
+        hasCollision
       );
     } else if (object["name"] == "Pentagon") {
       block = new PentagonBlock(
@@ -63,7 +85,8 @@ export const loadMap = async (): Promise<Block[]> => {
         parseInt(object["fillColor"], 16),
         parseInt(object["lineColor"], 16),
         object["canRotate"],
-        object["initialAngle"]
+        object["initialAngle"],
+        hasCollision
       );
     } else if (object["name"] == "Hexagon") {
       block = new HexagonBlock(
@@ -75,7 +98,8 @@ export const loadMap = async (): Promise<Block[]> => {
         parseInt(object["fillColor"], 16),
         parseInt(object["lineColor"], 16),
         object["canRotate"],
-        object["initialAngle"]
+        object["initialAngle"],
+        hasCollision
       );
     } else if (object["name"] == "Circle") {
       block = new CircleBlock(
@@ -86,7 +110,8 @@ export const loadMap = async (): Promise<Block[]> => {
         parseInt(object["fillColor"], 16),
         parseInt(object["lineColor"], 16),
         object["canRotate"],
-        object["initialAngle"]
+        object["initialAngle"],
+        hasCollision
       );
     } else if (object["name"] == "Arrow") {
       block = new ArrowBlock(
@@ -99,7 +124,8 @@ export const loadMap = async (): Promise<Block[]> => {
         parseInt(object["lineColor"], 16),
         object["direction"],
         object["canRotate"],
-        object["initialAngle"]
+        object["initialAngle"],
+        hasCollision
       );
     } else if (object["name"] == "Heart") {
       block = new HeartBlock(
@@ -111,7 +137,8 @@ export const loadMap = async (): Promise<Block[]> => {
         parseInt(object["fillColor"], 16),
         parseInt(object["lineColor"], 16),
         object["canRotate"],
-        object["initialAngle"]
+        object["initialAngle"],
+        hasCollision
       );
     } else if (object["name"] == "Star") {
       block = new StarBlock(
@@ -125,10 +152,13 @@ export const loadMap = async (): Promise<Block[]> => {
         object["canRotate"],
         object["pointCount"],
         object["innerRadiusRatio"],
-        object["initialAngle"]
+        object["initialAngle"],
+        hasCollision
       );
     } else {
-      block = new RectangleBlock(0, 0, 100, 100);
+      block = new RectangleBlock(
+        0, 0, 100, 100, 5, 0xF5F5F5, 0xD3D3D3, true, 0, hasCollision
+      );
     }
 
     const movements = object["movements"];

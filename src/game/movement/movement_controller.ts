@@ -18,6 +18,12 @@ export class MovementController {
     }
   }
 
+  reset(): void {
+    for (const strategy of this.strategies) {
+      strategy.reset?.();
+    }
+  }
+
   getMouseRotationEnabled(): boolean {
     return this.strategies.some(
       (strategy) => strategy.mouseRotation === true

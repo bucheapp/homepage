@@ -11,7 +11,8 @@ export class HeartBlock extends Block {
     fillColor: number = 0xF5F5F5,
     lineColor: number = 0xD3D3D3,
     canRotate = true,
-    initialAngle: number = 0
+    initialAngle: number = 0,
+    hasCollision = true
   ) {
     const vertexCount = 192;
 
@@ -46,7 +47,8 @@ export class HeartBlock extends Block {
       },
       data.graphics,
       canRotate,
-      initialAngle
+      initialAngle,
+      hasCollision
     );
   }
 }

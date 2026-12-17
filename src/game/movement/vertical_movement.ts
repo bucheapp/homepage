@@ -55,4 +55,9 @@ export class VerticalMovement implements MovementStrategy {
     shape.y += offset - this.previousOffset;
     this.previousOffset = offset;
   }
+
+  reset(): void {
+    this.previousOffset = 0;
+    this.travelledDistance = 0;
+  }
 }

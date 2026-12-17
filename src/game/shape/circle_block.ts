@@ -10,7 +10,8 @@ export class CircleBlock extends Block {
     fillColor: number = 0xF5F5F5,
     lineColor: number = 0xD3D3D3,
     canRotate = false,
-    initialAngle: number = 0
+    initialAngle: number = 0,
+    hasCollision = true
   ) {
     const collisionRadius = radius + strokeWidth / 2;
 
@@ -31,7 +32,8 @@ export class CircleBlock extends Block {
       },
       graphics,
       canRotate,
-      initialAngle
+      initialAngle,
+      hasCollision
     );
   }
 }

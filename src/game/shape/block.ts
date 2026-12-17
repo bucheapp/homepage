@@ -38,6 +38,9 @@ export abstract class Block extends Model {
   private continuousAngle: number;
   private continuousAngularVelocity: number;
   private canRotate: boolean;
+  private readonly hasCollision: boolean;
+  private readonly initialPosition: Vector;
+  private readonly initialAngle: number;
   private movementController: MovementController | null;
 
   constructor(
@@ -46,7 +49,8 @@ export abstract class Block extends Model {
     geometry: BlockGeometry,
     graphics: Graphics,
     canRotate: boolean = true,
-    initialAngle: number = 0
+    initialAngle: number = 0,
+    hasCollision: boolean = true
   ) {
     super();
 
@@ -57,6 +61,9 @@ export abstract class Block extends Model {
     this.continuousAngle = 0;
     this.continuousAngularVelocity = 0;
     this.canRotate = canRotate;
+    this.hasCollision = hasCollision;
+    this.initialPosition = { x, y };
+    this.initialAngle = initialAngle;
     this.movementController = null;
 
     this.shape = new Container();
@@ -96,6 +103,17 @@ export abstract class Block extends Model {
 
   calculate(deltaSeconds: number): void {
     this.movementController?.update(this, deltaSeconds);
+  }
+
+  reset(): void {
+    this.shape.position.set(this.initialPosition.x, this.initialPosition.y);
+    this.angle = this.initialAngle;
+    this.targetAngle = this.initialAngle;
+    this.angularVelocity = 0;
+    this.continuousAngle = 0;
+    this.continuousAngularVelocity = 0;
+    this.shape.rotation = this.initialAngle;
+    this.movementController?.reset();
   }
 
   setMovementOptions(options: MovementStrategy[]): void {
@@ -347,5 +365,9 @@ export abstract class Block extends Model {
 
   getCanRotate(): boolean {
     return this.canRotate;
+  }
+
+  getHasCollision(): boolean {
+    return this.hasCollision;
   }
 }
