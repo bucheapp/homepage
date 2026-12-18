@@ -26,6 +26,7 @@ export const loadMap = async (): Promise<Block[]> => {
   const data = await response.json();
   const objects = data["objects"];
   const blocks: Block[] = [];
+  let checkpointIndex = 0;
 
   for (const [objectIndex, object] of objects.entries()) {
     const collisionOption = object["hasCollision"];
@@ -47,7 +48,7 @@ export const loadMap = async (): Promise<Block[]> => {
         object["canRotate"] ?? false,
         object["initialAngle"] ?? 0,
         false,
-        objectIndex
+        ++checkpointIndex
       );
     } else if (object["name"] == "Rectangle") {
       block = new RectangleBlock(

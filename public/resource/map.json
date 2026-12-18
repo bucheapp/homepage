@@ -1818,5 +1818,100 @@
       "speed" : 50.0,
       "mouseRotation" : true
     } ]
+  }, {
+    "name" : "Rectangle",
+    "x" : 30345.76,
+    "y" : 716.25,
+    "width" : 300.0,
+    "height" : 25.0,
+    "strokeWidth" : 5.0,
+    "fillColor" : "F5F5F5",
+    "lineColor" : "D3D3D3",
+    "canRotate" : true,
+    "hasCollision" : true,
+    "initialAngle" : 0.0,
+    "movements" : [ {
+      "name" : "HorizontalMovement",
+      "distance" : 400.0,
+      "return" : true,
+      "speed" : 100.0,
+      "mouseRotation" : false
+    }, {
+      "name" : "VerticalMovement",
+      "distance" : 400.0,
+      "return" : true,
+      "speed" : 100.0,
+      "mouseRotation" : true
+    } ]
+  }, {
+    "name" : "Rectangle",
+    "x" : 30799.61,
+    "y" : 1244.67,
+    "width" : 300.0,
+    "height" : 25.0,
+    "strokeWidth" : 5.0,
+    "fillColor" : "F5F5F5",
+    "lineColor" : "D3D3D3",
+    "canRotate" : true,
+    "hasCollision" : true,
+    "initialAngle" : 0.0,
+    "movements" : [ {
+      "name" : "HorizontalMovement",
+      "distance" : 400.0,
+      "return" : true,
+      "speed" : 100.0,
+      "mouseRotation" : false
+    }, {
+      "name" : "VerticalMovement",
+      "distance" : -400.0,
+      "return" : true,
+      "speed" : 100.0,
+      "mouseRotation" : true
+    } ]
+  }, {
+    "name" : "Rectangle",
+    "x" : 31502.75,
+    "y" : 987.1,
+    "width" : 300.0,
+    "height" : 30.0,
+    "strokeWidth" : 5.0,
+    "fillColor" : "F5F5F5",
+    "lineColor" : "D3D3D3",
+    "canRotate" : true,
+    "hasCollision" : true,
+    "initialAngle" : 0.0
+  }, {
+    "name" : "Rectangle",
+    "x" : 32018.76,
+    "y" : 850.0,
+    "width" : 300.0,
+    "height" : 300.0,
+    "strokeWidth" : 5.0,
+    "fillColor" : "F5F5F5",
+    "lineColor" : "D3D3D3",
+    "canRotate" : true,
+    "hasCollision" : true,
+    "initialAngle" : 0.0
+  }, {
+    "name" : "Flag",
+    "x" : 21878.25,
+    "y" : 846.0,
+    "canRotate" : false,
+    "initialAngle" : 0.0,
+    "hasCollision" : false
+  }, {
+    "name" : "Flag",
+    "x" : 25460.25,
+    "y" : 847.0,
+    "canRotate" : false,
+    "initialAngle" : 0.0,
+    "hasCollision" : false
+  }, {
+    "name" : "Flag",
+    "x" : 28785.25,
+    "y" : 846.0,
+    "canRotate" : false,
+    "initialAngle" : 0.0,
+    "hasCollision" : false
   } ]
 }

@@ -6,9 +6,9 @@ export const GAME_SIZE = {
 export const GAME_RESTART_Y = 3000;
 
 export const DEBUG_SETTINGS = {
-  debug_mode: true,
+  debug_mode: false,
   position: {
-    x: 28753,
+    x: 31675,
     y: 791
   }
 };

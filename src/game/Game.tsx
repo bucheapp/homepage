@@ -7,43 +7,25 @@ import { Block } from "./shape/block";
 import { Flag } from "./shape/flag";
 import { loadMap } from "./map";
 
-type Checkpoint = {
-  x: number;
-  y: number;
-  flagId: number;
-};
-
-const CHECKPOINT_STORAGE_KEY = "homepage-game-checkpoint";
+const CHECKPOINT_STORAGE_KEY = "homepage-game-checkpoint-id";
 const BACKGROUND_SPACING = 90;
 
-const readCheckpoint = (): Checkpoint | null => {
+const readCheckpointId = (): number | null => {
   const storedValue = window.localStorage.getItem(CHECKPOINT_STORAGE_KEY);
   if (storedValue === null) return null;
 
-  const value: unknown = JSON.parse(storedValue);
-  if (
-    typeof value !== "object" ||
-    value === null ||
-    !("x" in value) ||
-    !("y" in value) ||
-    !("flagId" in value) ||
-    typeof value.x !== "number" ||
-    !Number.isFinite(value.x) ||
-    typeof value.y !== "number" ||
-    !Number.isFinite(value.y) ||
-    typeof value.flagId !== "number" ||
-    !Number.isInteger(value.flagId)
-  ) {
-    throw new TypeError("Stored game checkpoint is invalid.");
+  const id = Number(storedValue);
+  if (!Number.isSafeInteger(id) || id < 1) {
+    throw new TypeError("Stored checkpoint ID is invalid.");
   }
 
-  return { x: value.x, y: value.y, flagId: value.flagId };
+  return id;
 };
 
-const saveCheckpoint = (checkpoint: Checkpoint): void => {
+const saveCheckpoint = (id: number): void => {
   window.localStorage.setItem(
     CHECKPOINT_STORAGE_KEY,
-    JSON.stringify(checkpoint)
+    String(id)
   );
 };
 
@@ -73,7 +55,7 @@ const Game = () => {
       try {
         const loadedBlocks = await loadMap();
         blocks.push(...loadedBlocks);
-        const checkpoint = readCheckpoint();
+        const checkpointId = readCheckpointId();
 
         await pixiApp.init({
           width: GAME_SIZE.width,
@@ -95,14 +77,13 @@ const Game = () => {
         const world = new Container();
         const playerLayer = new Container();
         const backgroundPattern = new Graphics();
+        const gameViewport = new Container();
+        const gameViewportMask = new Graphics();
 
         backgroundLayer.addChild(backgroundPattern);
-        pixiApp.stage.addChild(backgroundLayer, world, playerLayer);
-
-        const player = new Player(
-          checkpoint ? { x: checkpoint.x, y: checkpoint.y } : undefined
-        );
-        playerLayer.addChild(player.getShape());
+        gameViewport.addChild(backgroundLayer, world, playerLayer);
+        gameViewport.mask = gameViewportMask;
+        pixiApp.stage.addChild(gameViewport, gameViewportMask);
 
         for (const block of blocks) {
           world.addChild(block.getShape());
@@ -111,10 +92,25 @@ const Game = () => {
         const flags = blocks.filter(
           (block): block is Flag => block instanceof Flag
         );
-        let activeCheckpointId = checkpoint?.flagId ?? null;
-        let savedCheckpointPosition = checkpoint
-          ? { x: checkpoint.x, y: checkpoint.y }
-          : null;
+        let savedCheckpointFlag =
+          flags.find((flag) => flag.getCheckpointId() === checkpointId) ?? null;
+        if (checkpointId !== null && savedCheckpointFlag === null) {
+          console.warn(
+            `Checkpoint ${checkpointId} is not present in the loaded map; starting from the beginning.`
+          );
+          window.localStorage.removeItem(CHECKPOINT_STORAGE_KEY);
+        }
+        let activeCheckpointId =
+          savedCheckpointFlag?.getCheckpointId() ?? null;
+
+        const player = new Player();
+        if (savedCheckpointFlag) {
+          player.reset(
+            savedCheckpointFlag.getCheckpointPosition(player.getRadius())
+          );
+        }
+        playerLayer.addChild(player.getShape());
+
         for (const flag of flags) {
           flag.setActive(flag.getCheckpointId() === activeCheckpointId);
         }
@@ -237,6 +233,15 @@ const Game = () => {
           viewOffsetX = (width - GAME_SIZE.width * viewScale) / 2;
           viewOffsetY = (height - GAME_SIZE.height * viewScale) / 2;
 
+          gameViewportMask.clear()
+            .rect(
+              viewOffsetX,
+              viewOffsetY,
+              GAME_SIZE.width * viewScale,
+              GAME_SIZE.height * viewScale
+            )
+            .fill(0xffffff);
+
           backgroundLayer.position.set(viewOffsetX, viewOffsetY);
           updateWorldTransform();
           updateBackground();
@@ -260,7 +265,9 @@ const Game = () => {
             flag.setActive(flag.getCheckpointId() === activeCheckpointId);
           }
 
-          const resetPosition = savedCheckpointPosition ?? initialPlayerPosition;
+          const resetPosition = savedCheckpointFlag
+            ? savedCheckpointFlag.getCheckpointPosition(player.getRadius())
+            : initialPlayerPosition;
           player.reset(resetPosition);
           const playerWorldPosition = player.getWorldPosition();
           const playerScreenPosition = player.getScreenPosition();
@@ -351,16 +358,13 @@ const Game = () => {
               flag.getCheckpointId() !== activeCheckpointId
             ) {
               activeCheckpointId = flag.getCheckpointId();
-              savedCheckpointPosition = updatedPlayerPosition;
+              savedCheckpointFlag = flag;
               for (const checkpointFlag of flags) {
                 checkpointFlag.setActive(
                   checkpointFlag === flag
                 );
               }
-              saveCheckpoint({
-                ...updatedPlayerPosition,
-                flagId: activeCheckpointId,
-              });
+              saveCheckpoint(flag.getCheckpointId());
             }
           }
 

@@ -1,5 +1,6 @@
 
 import "./App.css";
+import { BrowserRouter, Route, Routes } from "react-router-dom";
 import GameCanvas from "./game/Game";
 
 const skills = [
@@ -13,7 +14,7 @@ const skills = [
   },
 ];
 
-function App() {
+const HomePage = () => {
   return (
     <main>
       <div className="floating-background">
@@ -127,6 +128,24 @@ function App() {
         </span>
       </footer>
     </main>
+  );
+};
+
+function App() {
+  return (
+    <BrowserRouter>
+      <Routes>
+        <Route
+          path="/homepagegame"
+          element={
+            <div className="game-only">
+              <GameCanvas />
+            </div>
+          }
+        />
+        <Route path="*" element={<HomePage />} />
+      </Routes>
+    </BrowserRouter>
   );
 }
 

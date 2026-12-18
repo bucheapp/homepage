@@ -1,3 +1,13 @@
+.game-only {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  height: 100dvh;
+  overflow: hidden;
+  background: #111827;
+}
+
 .game-root {
   position: absolute;
   inset: 0;

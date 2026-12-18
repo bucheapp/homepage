@@ -1,4 +1,4 @@
-import { Graphics } from "pixi.js";
+import { Container, Graphics } from "pixi.js";
 import { Block } from "./block";
 
 export class Flag extends Block {
@@ -23,15 +23,15 @@ export class Flag extends Block {
       { x: -1.5, y: -52 },
     ];
 
-    const graphics = new Graphics()
+    const graphics = new Container();
+    const pole = new Graphics()
       .rect(-1.5, -52, 3, 52)
       .fill(0xf5f5f5)
       .rect(-6, -1.5, 12, 3)
       .fill(0xd3d3d3);
-
     const banner = new Graphics();
 
-    graphics.addChild(banner);
+    graphics.addChild(pole, banner);
 
     super(
       x,
@@ -50,6 +50,11 @@ export class Flag extends Block {
 
   getCheckpointId(): number {
     return this.checkpointId;
+  }
+
+  getCheckpointPosition(playerRadius: number): { x: number; y: number } {
+    const position = this.getShape().position;
+    return { x: position.x, y: position.y - playerRadius };
   }
 
   setActive(active: boolean): void {

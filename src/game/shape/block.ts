@@ -1,4 +1,4 @@
-import { Container, Graphics, type ContainerChild } from "pixi.js";
+import { Container, type ContainerChild } from "pixi.js";
 import { Model } from "../model";
 import { MovementController } from "../movement/movement_controller";
 import type { MovementStrategy } from "../movement/movement_strategy";
@@ -47,7 +47,7 @@ export abstract class Block extends Model {
     x: number,
     y: number,
     geometry: BlockGeometry,
-    graphics: Graphics,
+    graphics: Container,
     canRotate: boolean = true,
     initialAngle: number = 0,
     hasCollision: boolean = true
