@@ -245,6 +245,19 @@ main {
   border-radius: 10px;
 }
 
+.game-description {
+  margin: -38px 0 32px;
+  color: #777;
+  font-size: 14px;
+  line-height: 1.8;
+}
+
+.game-description a {
+  color: #171717;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
 .game-canvas {
   position: absolute;
   inset: 0;

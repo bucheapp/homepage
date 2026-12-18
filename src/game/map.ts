@@ -13,8 +13,20 @@ import { RectangleBlock } from "./shape/rectangle_block";
 import { StarBlock } from "./shape/star_block";
 import { TriangleBlock } from "./shape/triangle_block";
 import { Flag } from "./shape/flag";
+import { GoalBlock } from "./shape/goal_block";
+import {
+  DamageMaterial,
+  IceMaterial,
+  SpeedMaterial,
+  TransparentMaterial,
+  TrampolineMaterial,
+  getMaterialStyle,
+} from "./shape/material";
+import { TextBlock } from "./shape/text_block";
+import type { Model } from "./model";
+import { DEBUG_SETTINGS } from "./settings";
 
-export const loadMap = async (): Promise<Block[]> => {
+export const loadMap = async (): Promise<Model[]> => {
   const response = await fetch(
     `${import.meta.env.BASE_URL}resource/map.json`
   );
@@ -25,10 +37,43 @@ export const loadMap = async (): Promise<Block[]> => {
 
   const data = await response.json();
   const objects = data["objects"];
-  const blocks: Block[] = [];
+  const gameObjects: Model[] = [];
   let checkpointIndex = 0;
 
   for (const [objectIndex, object] of objects.entries()) {
+    const objectName = object["name"];
+    const materialStyle =
+      getMaterialStyle(object["material"]) ?? getMaterialStyle(objectName);
+    const isTransparentMaterial =
+      objectName === "TransparentMaterial" ||
+      materialStyle?.effect === "transparent";
+    if (isTransparentMaterial && !DEBUG_SETTINGS.debug_mode) {
+      continue;
+    }
+
+    if (objectName === "Text" || objectName === "TextBlock") {
+      const text = object["text"] ?? object["value"] ?? objectName;
+      const textColor =
+        object["fontColor"] ??
+        object["textColor"] ??
+        object["color"] ??
+        object["fillColor"] ??
+        "FFFFFF";
+      gameObjects.push(
+        new TextBlock(
+          object["x"],
+          object["y"],
+          text,
+          object["fontSize"] ?? 24,
+          object["fontFamily"] ?? object["font"] ?? "Arial",
+          typeof textColor === "number"
+            ? textColor
+            : parseInt(String(textColor).replace(/^#/, ""), 16)
+        )
+      );
+      continue;
+    }
+
     const collisionOption = object["hasCollision"];
     if (
       collisionOption !== undefined &&
@@ -38,10 +83,71 @@ export const loadMap = async (): Promise<Block[]> => {
         `Object ${objectIndex} has an invalid hasCollision value.`
       );
     }
-    const hasCollision = collisionOption ?? true;
+    const hasCollision =
+      materialStyle?.effect === "transparent"
+        ? true
+        : collisionOption ?? true;
     let block: Block;
+    const fillColor =
+      materialStyle?.fillColor ?? parseInt(object["fillColor"], 16);
+    const lineColor =
+      materialStyle?.lineColor ?? parseInt(object["lineColor"], 16);
 
-    if (object["name"] == "Flag") {
+    const materialOptions = {
+      strokeWidth: object["strokeWidth"],
+      canRotate: object["canRotate"],
+      initialAngle: object["initialAngle"],
+      hasCollision,
+    };
+
+    if (objectName === "DamageMaterial") {
+      block = new DamageMaterial(
+        object["x"],
+        object["y"],
+        object["width"],
+        object["height"],
+        materialOptions
+      );
+    } else if (objectName === "SpeedMaterial") {
+      block = new SpeedMaterial(
+        object["x"],
+        object["y"],
+        object["width"],
+        object["height"],
+        materialOptions
+      );
+    } else if (objectName === "IceMaterial") {
+      block = new IceMaterial(
+        object["x"],
+        object["y"],
+        object["width"],
+        object["height"],
+        materialOptions
+      );
+    } else if (objectName === "TransparentMaterial") {
+      block = new TransparentMaterial(
+        object["x"],
+        object["y"],
+        object["width"],
+        object["height"],
+        materialOptions
+      );
+    } else if (objectName === "TrampolineMaterial") {
+      block = new TrampolineMaterial(
+        object["x"],
+        object["y"],
+        object["width"],
+        object["height"],
+        materialOptions
+      );
+    } else if (objectName === "Goal") {
+      block = new GoalBlock(
+        object["x"],
+        object["y"],
+        object["canRotate"] ?? false,
+        object["initialAngle"] ?? 0
+      );
+    } else if (objectName == "Flag") {
       block = new Flag(
         object["x"],
         object["y"],
@@ -57,8 +163,8 @@ export const loadMap = async (): Promise<Block[]> => {
         object["width"],
         object["height"],
         object["strokeWidth"],
-        parseInt(object["fillColor"], 16),
-        parseInt(object["lineColor"], 16),
+        fillColor,
+        lineColor,
         object["canRotate"],
         object["initialAngle"],
         hasCollision
@@ -70,8 +176,8 @@ export const loadMap = async (): Promise<Block[]> => {
         object["width"],
         object["height"],
         object["strokeWidth"],
-        parseInt(object["fillColor"], 16),
-        parseInt(object["lineColor"], 16),
+        fillColor,
+        lineColor,
         object["canRotate"],
         object["initialAngle"],
         hasCollision
@@ -83,8 +189,8 @@ export const loadMap = async (): Promise<Block[]> => {
         object["width"],
         object["height"],
         object["strokeWidth"],
-        parseInt(object["fillColor"], 16),
-        parseInt(object["lineColor"], 16),
+        fillColor,
+        lineColor,
         object["canRotate"],
         object["initialAngle"],
         hasCollision
@@ -96,8 +202,8 @@ export const loadMap = async (): Promise<Block[]> => {
         object["width"],
         object["height"],
         object["strokeWidth"],
-        parseInt(object["fillColor"], 16),
-        parseInt(object["lineColor"], 16),
+        fillColor,
+        lineColor,
         object["canRotate"],
         object["initialAngle"],
         hasCollision
@@ -108,8 +214,8 @@ export const loadMap = async (): Promise<Block[]> => {
         object["y"],
         object["radius"],
         object["strokeWidth"],
-        parseInt(object["fillColor"], 16),
-        parseInt(object["lineColor"], 16),
+        fillColor,
+        lineColor,
         object["canRotate"],
         object["initialAngle"],
         hasCollision
@@ -121,8 +227,8 @@ export const loadMap = async (): Promise<Block[]> => {
         object["width"],
         object["height"],
         object["strokeWidth"],
-        parseInt(object["fillColor"], 16),
-        parseInt(object["lineColor"], 16),
+        fillColor,
+        lineColor,
         object["direction"],
         object["canRotate"],
         object["initialAngle"],
@@ -135,8 +241,8 @@ export const loadMap = async (): Promise<Block[]> => {
         object["width"],
         object["height"],
         object["strokeWidth"],
-        parseInt(object["fillColor"], 16),
-        parseInt(object["lineColor"], 16),
+        fillColor,
+        lineColor,
         object["canRotate"],
         object["initialAngle"],
         hasCollision
@@ -148,8 +254,8 @@ export const loadMap = async (): Promise<Block[]> => {
         object["width"],
         object["height"],
         object["strokeWidth"],
-        parseInt(object["fillColor"], 16),
-        parseInt(object["lineColor"], 16),
+        fillColor,
+        lineColor,
         object["canRotate"],
         object["pointCount"],
         object["innerRadiusRatio"],
@@ -222,10 +328,12 @@ export const loadMap = async (): Promise<Block[]> => {
       block.setMovementOptions(movementStrategies);
     }
 
-    blocks.push(
-      block
-    );
+    if (materialStyle) {
+      block.setMaterialEffect(materialStyle.effect, materialStyle.alpha);
+    }
+
+    gameObjects.push(block);
   }
 
-  return blocks;
+  return gameObjects;
 };

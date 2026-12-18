@@ -8,7 +8,7 @@ export const GAME_RESTART_Y = 3000;
 export const DEBUG_SETTINGS = {
   debug_mode: false,
   position: {
-    x: 31675,
-    y: 791
+    x: 35891,
+    y: 706
   }
 };

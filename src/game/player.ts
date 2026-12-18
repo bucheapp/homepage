@@ -18,6 +18,8 @@ type Contact = {
 const GRAVITY = 900;
 const FRICTION = 1.8;
 const ROLLING_ACCELERATION = 2 / 3;
+const SPEED_MATERIAL_ACCELERATION = 420;
+const TRAMPOLINE_BOUNCE_SPEED = 850;
 const MAX_PHYSICS_STEP = 1 / 120;
 
 export class Player extends Model {
@@ -111,8 +113,14 @@ export class Player extends Model {
       if (support) {
         const gravityAlongSurface =
           GRAVITY * support.surface.tangent.y * ROLLING_ACCELERATION;
-        this.velocity.x += support.surface.tangent.x * gravityAlongSurface * step;
-        this.velocity.y += support.surface.tangent.y * gravityAlongSurface * step;
+        const materialAcceleration =
+          support.block.getMaterialEffect() === "speed"
+            ? SPEED_MATERIAL_ACCELERATION
+            : 0;
+        this.velocity.x += support.surface.tangent.x
+          * (gravityAlongSurface + materialAcceleration) * step;
+        this.velocity.y += support.surface.tangent.y
+          * (gravityAlongSurface + materialAcceleration) * step;
       } else {
         this.velocity.y += GRAVITY * step;
       }
@@ -154,11 +162,18 @@ export class Player extends Model {
           const tangentVelocity =
             relativeVelocity.x * surface.tangent.x
             + relativeVelocity.y * surface.tangent.y;
-          const adjustedNormalVelocity = surface.normal.y < 0
-            ? Math.max(0, normalVelocity)
-            : Math.abs(normalVelocity);
+          const materialEffect = contact.block.getMaterialEffect();
+          const adjustedNormalVelocity =
+            materialEffect === "trampoline" &&
+            surface.normal.y < -0.5 &&
+            normalVelocity < 0
+              ? TRAMPOLINE_BOUNCE_SPEED
+              : surface.normal.y < 0
+                ? Math.max(0, normalVelocity)
+                : Math.abs(normalVelocity);
+          const friction = materialEffect === "ice" ? 0.08 : FRICTION;
           const adjustedTangentVelocity =
-            tangentVelocity * Math.exp(-FRICTION * step);
+            tangentVelocity * Math.exp(-friction * step);
 
           this.velocity.x = surfaceVelocity.x
             + surface.normal.x * adjustedNormalVelocity
@@ -168,7 +183,7 @@ export class Player extends Model {
             + surface.tangent.y * adjustedTangentVelocity;
           const rollingAngularVelocity = surface.angularVelocity
             + adjustedTangentVelocity / this.radius;
-          const angularFriction = 1 - Math.exp(-FRICTION * step);
+          const angularFriction = 1 - Math.exp(-friction * step);
           this.angularVelocity +=
             (rollingAngularVelocity - this.angularVelocity) * angularFriction;
         }

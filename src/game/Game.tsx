@@ -1,17 +1,127 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Application, Container, Graphics } from "pixi.js";
 import "./Game.css";
 import { Player } from "./player";
 import { GAME_RESTART_Y, GAME_SIZE } from "./settings";
 import { Block } from "./shape/block";
 import { Flag } from "./shape/flag";
+import { GoalBlock } from "./shape/goal_block";
+import type { Model } from "./model";
 import { loadMap } from "./map";
 
 const CHECKPOINT_STORAGE_KEY = "homepage-game-checkpoint-id";
+const VISITED_CHECKPOINTS_STORAGE_KEY = "homepage-game-visited-checkpoints";
+// This only obscures storage values; the key ships with the static app.
+const STORAGE_ENCRYPTION_SECRET = "homepage-game-static-storage-v1";
+const ENCRYPTED_VALUE_PREFIX = "v1";
 const BACKGROUND_SPACING = 90;
+const textEncoder = new TextEncoder();
+const textDecoder = new TextDecoder();
+let storageEncryptionKey: Promise<CryptoKey> | null = null;
 
-const readCheckpointId = (): number | null => {
-  const storedValue = window.localStorage.getItem(CHECKPOINT_STORAGE_KEY);
+const getStorageEncryptionKey = (): Promise<CryptoKey> => {
+  if (!storageEncryptionKey) {
+    storageEncryptionKey = crypto.subtle
+      .digest("SHA-256", textEncoder.encode(STORAGE_ENCRYPTION_SECRET))
+      .then((keyMaterial) =>
+        crypto.subtle.importKey(
+          "raw",
+          keyMaterial,
+          { name: "AES-GCM" },
+          false,
+          ["encrypt", "decrypt"]
+        )
+      );
+  }
+
+  return storageEncryptionKey;
+};
+
+const encodeBase64 = (bytes: Uint8Array): string => {
+  let binary = "";
+  for (const byte of bytes) {
+    binary += String.fromCharCode(byte);
+  }
+  return btoa(binary);
+};
+
+const decodeBase64 = (value: string): ArrayBuffer => {
+  const bytes = Uint8Array.from(atob(value), (character) =>
+    character.charCodeAt(0)
+  );
+  const buffer = new ArrayBuffer(bytes.byteLength);
+  new Uint8Array(buffer).set(bytes);
+  return buffer;
+};
+
+const encryptStoredValue = async (
+  storageKey: string,
+  value: string
+): Promise<string> => {
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const encryptedValue = await crypto.subtle.encrypt(
+    {
+      name: "AES-GCM",
+      iv,
+      additionalData: textEncoder.encode(storageKey),
+    },
+    await getStorageEncryptionKey(),
+    textEncoder.encode(value)
+  );
+
+  return `${ENCRYPTED_VALUE_PREFIX}.${encodeBase64(iv)}.${encodeBase64(
+    new Uint8Array(encryptedValue)
+  )}`;
+};
+
+const readStoredValue = async (storageKey: string): Promise<string | null> => {
+  const storedValue = window.localStorage.getItem(storageKey);
+  if (storedValue === null) return null;
+
+  if (!storedValue.startsWith(`${ENCRYPTED_VALUE_PREFIX}.`)) {
+    window.localStorage.setItem(
+      storageKey,
+      await encryptStoredValue(storageKey, storedValue)
+    );
+    return storedValue;
+  }
+
+  const [version, encodedIv, encodedValue, ...extraParts] =
+    storedValue.split(".");
+  if (
+    version !== ENCRYPTED_VALUE_PREFIX ||
+    !encodedIv ||
+    !encodedValue ||
+    extraParts.length > 0
+  ) {
+    throw new TypeError(`Stored value for ${storageKey} has an invalid format.`);
+  }
+
+  const decryptedValue = await crypto.subtle.decrypt(
+    {
+      name: "AES-GCM",
+      iv: decodeBase64(encodedIv),
+      additionalData: textEncoder.encode(storageKey),
+    },
+    await getStorageEncryptionKey(),
+    decodeBase64(encodedValue)
+  );
+
+  return textDecoder.decode(decryptedValue);
+};
+
+const writeStoredValue = async (
+  storageKey: string,
+  value: string
+): Promise<void> => {
+  window.localStorage.setItem(
+    storageKey,
+    await encryptStoredValue(storageKey, value)
+  );
+};
+
+const readCheckpointId = async (): Promise<number | null> => {
+  const storedValue = await readStoredValue(CHECKPOINT_STORAGE_KEY);
   if (storedValue === null) return null;
 
   const id = Number(storedValue);
@@ -22,16 +132,57 @@ const readCheckpointId = (): number | null => {
   return id;
 };
 
-const saveCheckpoint = (id: number): void => {
-  window.localStorage.setItem(
-    CHECKPOINT_STORAGE_KEY,
-    String(id)
+const saveCheckpoint = (id: number): Promise<void> =>
+  writeStoredValue(CHECKPOINT_STORAGE_KEY, String(id));
+
+const isCheckpointIdArray = (value: unknown): value is number[] =>
+  Array.isArray(value) &&
+  value.every(
+    (id: unknown) =>
+      typeof id === "number" && Number.isSafeInteger(id) && id >= 1
   );
+
+const readVisitedCheckpointIds = async (): Promise<number[]> => {
+  const storedValue = await readStoredValue(VISITED_CHECKPOINTS_STORAGE_KEY);
+  if (storedValue === null) return [];
+
+  const ids: unknown = JSON.parse(storedValue);
+  if (!isCheckpointIdArray(ids)) {
+    throw new TypeError("Stored visited checkpoint IDs are invalid.");
+  }
+
+  return [...new Set(ids)];
+};
+
+const saveVisitedCheckpointIds = (ids: number[]): Promise<void> =>
+  writeStoredValue(VISITED_CHECKPOINTS_STORAGE_KEY, JSON.stringify(ids));
+
+const saveCheckpointSafely = (id: number): void => {
+  void saveCheckpoint(id).catch((error: unknown) => {
+    console.error("Failed to encrypt and save checkpoint:", error);
+  });
+};
+
+const saveVisitedCheckpointsSafely = (ids: number[]): void => {
+  void saveVisitedCheckpointIds(ids).catch((error: unknown) => {
+    console.error("Failed to encrypt and save visited checkpoints:", error);
+  });
 };
 
 const Game = () => {
   const containerRef = useRef<HTMLDivElement>(null);
   const restartHandlerRef = useRef<() => void>(() => {});
+  const pauseHandlerRef = useRef<() => void>(() => {});
+  const resumeHandlerRef = useRef<() => void>(() => {});
+  const startHandlerRef = useRef<() => void>(() => {});
+  const checkpointHandlerRef = useRef<
+    (checkpointId: number) => void
+  >(() => {});
+  const [isComplete, setIsComplete] = useState(false);
+  const [isPaused, setIsPaused] = useState(false);
+  const [availableCheckpointIds, setAvailableCheckpointIds] = useState<
+    number[]
+  >([]);
 
   useEffect(() => {
     let app: Application | null = null;
@@ -41,6 +192,7 @@ const Game = () => {
     let removePointerListeners: (() => void) | null = null;
 
     const blocks: Block[] = [];
+    const gameObjects: Model[] = [];
 
     const init = async () => {
       if (initialized || destroyed) return;
@@ -53,9 +205,14 @@ const Game = () => {
       app = pixiApp;
 
       try {
-        const loadedBlocks = await loadMap();
-        blocks.push(...loadedBlocks);
-        const checkpointId = readCheckpointId();
+        const loadedObjects = await loadMap();
+        gameObjects.push(...loadedObjects);
+        blocks.push(
+          ...loadedObjects.filter(
+            (gameObject): gameObject is Block => gameObject instanceof Block
+          )
+        );
+        const checkpointId = await readCheckpointId();
 
         await pixiApp.init({
           width: GAME_SIZE.width,
@@ -85,12 +242,15 @@ const Game = () => {
         gameViewport.mask = gameViewportMask;
         pixiApp.stage.addChild(gameViewport, gameViewportMask);
 
-        for (const block of blocks) {
-          world.addChild(block.getShape());
+        for (const gameObject of gameObjects) {
+          world.addChild(gameObject.getShape());
         }
 
         const flags = blocks.filter(
           (block): block is Flag => block instanceof Flag
+        );
+        const goals = blocks.filter(
+          (block): block is GoalBlock => block instanceof GoalBlock
         );
         let savedCheckpointFlag =
           flags.find((flag) => flag.getCheckpointId() === checkpointId) ?? null;
@@ -102,8 +262,34 @@ const Game = () => {
         }
         let activeCheckpointId =
           savedCheckpointFlag?.getCheckpointId() ?? null;
+        const storedVisitedCheckpointIds = new Set(
+          await readVisitedCheckpointIds()
+        );
+        const visitedCheckpointIds = new Set(
+          flags
+            .filter(
+              (flag) =>
+                storedVisitedCheckpointIds.has(flag.getCheckpointId()) ||
+                flag.getCheckpointId() <= (activeCheckpointId ?? 0)
+            )
+            .map((flag) => flag.getCheckpointId())
+        );
+        const initialVisitedCheckpointIds = [...visitedCheckpointIds].sort(
+          (a, b) => a - b
+        );
+        setAvailableCheckpointIds(initialVisitedCheckpointIds);
+        if (
+          initialVisitedCheckpointIds.some(
+            (id) => !storedVisitedCheckpointIds.has(id)
+          )
+        ) {
+          await saveVisitedCheckpointIds(initialVisitedCheckpointIds);
+        }
 
         const player = new Player();
+        let wasTouchingDamage = false;
+        let completed = false;
+        let paused = false;
         if (savedCheckpointFlag) {
           player.reset(
             savedCheckpointFlag.getCheckpointPosition(player.getRadius())
@@ -253,9 +439,18 @@ const Game = () => {
         resize();
 
         const initialPlayerPosition = player.getWorldPosition();
-        const resetGame = () => {
+        const resetGame = (fromBeginning = false) => {
           selectedBlock?.holdAngle();
           selectedBlock = null;
+          completed = false;
+          wasTouchingDamage = false;
+          setIsComplete(false);
+
+          if (fromBeginning) {
+            activeCheckpointId = null;
+            savedCheckpointFlag = null;
+            window.localStorage.removeItem(CHECKPOINT_STORAGE_KEY);
+          }
 
           for (const block of blocks) {
             block.reset();
@@ -277,9 +472,41 @@ const Game = () => {
           updateBackground();
         };
 
-        restartHandlerRef.current = resetGame;
+        restartHandlerRef.current = () => resetGame();
+        pauseHandlerRef.current = () => {
+          paused = true;
+          selectedBlock?.holdAngle();
+          setIsPaused(true);
+        };
+        resumeHandlerRef.current = () => {
+          paused = false;
+          setIsPaused(false);
+        };
+        startHandlerRef.current = () => {
+          resetGame(true);
+          visitedCheckpointIds.clear();
+          window.localStorage.removeItem(VISITED_CHECKPOINTS_STORAGE_KEY);
+          setAvailableCheckpointIds([]);
+          paused = false;
+          setIsPaused(false);
+        };
+        checkpointHandlerRef.current = (targetCheckpointId) => {
+          const targetFlag = flags.find(
+            (flag) => flag.getCheckpointId() === targetCheckpointId
+          );
+          if (!targetFlag) return;
+
+          activeCheckpointId = targetCheckpointId;
+          savedCheckpointFlag = targetFlag;
+          saveCheckpointSafely(targetCheckpointId);
+          resetGame();
+          paused = false;
+          setIsPaused(false);
+        };
 
         pixiApp.ticker.add((ticker) => {
+          if (completed || paused) return;
+
           const deltaSeconds = Math.min(ticker.deltaMS / 1000, 0.05);
 
           for (const block of blocks) {
@@ -340,7 +567,7 @@ const Game = () => {
             selectedBlock.holdAngle();
           }
 
-          player.update(deltaSeconds, blocks, world);
+          const contactingBlocks = player.update(deltaSeconds, blocks, world);
 
           if (player.getY() > GAME_RESTART_Y) {
             resetGame();
@@ -348,6 +575,27 @@ const Game = () => {
           }
 
           const updatedPlayerPosition = player.getWorldPosition();
+          const touchingDamage = contactingBlocks.some(
+            (block) => block.getMaterialEffect() === "damage"
+          );
+          if (touchingDamage && !wasTouchingDamage) {
+            resetGame(true);
+            return;
+          }
+          wasTouchingDamage = touchingDamage;
+
+          if (
+            goals.some(
+              (goal) =>
+                goal.getDistanceToBoundary(world, updatedPlayerPosition) <=
+                player.getRadius()
+            )
+          ) {
+            completed = true;
+            setIsComplete(true);
+            return;
+          }
+
           for (const flag of flags) {
             const distance = flag.getDistanceToBoundary(
               world,
@@ -357,14 +605,21 @@ const Game = () => {
               distance <= player.getRadius() &&
               flag.getCheckpointId() !== activeCheckpointId
             ) {
-              activeCheckpointId = flag.getCheckpointId();
+              const reachedCheckpointId = flag.getCheckpointId();
+              activeCheckpointId = reachedCheckpointId;
               savedCheckpointFlag = flag;
+              visitedCheckpointIds.add(reachedCheckpointId);
+              const visitedIds = [...visitedCheckpointIds].sort(
+                (a, b) => a - b
+              );
+              setAvailableCheckpointIds(visitedIds);
+              saveVisitedCheckpointsSafely(visitedIds);
               for (const checkpointFlag of flags) {
                 checkpointFlag.setActive(
                   checkpointFlag === flag
                 );
               }
-              saveCheckpoint(flag.getCheckpointId());
+              saveCheckpointSafely(flag.getCheckpointId());
             }
           }
 
@@ -405,6 +660,10 @@ const Game = () => {
     return () => {
       destroyed = true;
       restartHandlerRef.current = () => {};
+      pauseHandlerRef.current = () => {};
+      resumeHandlerRef.current = () => {};
+      startHandlerRef.current = () => {};
+      checkpointHandlerRef.current = () => {};
       observer.disconnect();
 
       resizeObserver?.disconnect();
@@ -429,6 +688,74 @@ const Game = () => {
       >
         Restart
       </button>
+      <button
+        type="button"
+        className="game-pause"
+        onClick={() => pauseHandlerRef.current()}
+        disabled={isPaused || isComplete}
+      >
+        一時停止
+      </button>
+      {isPaused && (
+        <div
+          className="game-pause-menu"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="game-pause-title"
+        >
+          <div className="game-pause-card">
+            <h2 id="game-pause-title">一時停止</h2>
+            <section
+              className="game-checkpoints"
+              aria-labelledby="game-checkpoints-title"
+            >
+              <h3 id="game-checkpoints-title">チェックポイントへ戻る</h3>
+              {availableCheckpointIds.length > 0 ? (
+                <div className="game-checkpoint-list">
+                  {availableCheckpointIds.map((checkpointId) => (
+                    <button
+                      key={checkpointId}
+                      type="button"
+                      onClick={() => checkpointHandlerRef.current(checkpointId)}
+                    >
+                      チェックポイント {checkpointId}
+                    </button>
+                  ))}
+                </div>
+              ) : (
+                <p>通過したチェックポイントはありません。</p>
+              )}
+            </section>
+            <div className="game-pause-actions">
+              <button type="button" onClick={() => resumeHandlerRef.current()}>
+                ゲームに戻る
+              </button>
+              <button
+                type="button"
+                className="game-start-over"
+                onClick={() => startHandlerRef.current()}
+              >
+                最初から
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+      {isComplete && (
+        <div className="game-complete" role="status">
+          <div className="game-complete-card">
+            <span className="game-complete-eyebrow">GOAL!</span>
+            <h2>ゲームクリア！</h2>
+            <p>おめでとうございます。最後までプレイしてくれてありがとう！</p>
+            <button
+              type="button"
+              onClick={() => restartHandlerRef.current()}
+            >
+              もう一度プレイ
+            </button>
+          </div>
+        </div>
+      )}
       <div ref={containerRef} className="game-canvas" />
     </div>
   );

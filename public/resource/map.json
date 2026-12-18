@@ -1882,7 +1882,7 @@
     "initialAngle" : 0.0
   }, {
     "name" : "Rectangle",
-    "x" : 32018.76,
+    "x" : 32018.0,
     "y" : 850.0,
     "width" : 300.0,
     "height" : 300.0,
@@ -1913,5 +1913,147 @@
     "canRotate" : false,
     "initialAngle" : 0.0,
     "hasCollision" : false
+  }, {
+    "name" : "Triangle",
+    "x" : 32500.0,
+    "y" : 850.0,
+    "width" : 300.0,
+    "height" : 60.0,
+    "strokeWidth" : 5.0,
+    "fillColor" : "F5F5F5",
+    "lineColor" : "D3D3D3",
+    "canRotate" : true,
+    "hasCollision" : true,
+    "initialAngle" : 0.0
+  }, {
+    "name" : "Triangle",
+    "x" : 32900.0,
+    "y" : 850.0,
+    "width" : 300.0,
+    "height" : 60.0,
+    "strokeWidth" : 5.0,
+    "fillColor" : "F5F5F5",
+    "lineColor" : "D3D3D3",
+    "canRotate" : true,
+    "hasCollision" : true,
+    "initialAngle" : 0.0
+  }, {
+    "name" : "Triangle",
+    "x" : 33300.0,
+    "y" : 850.0,
+    "width" : 300.0,
+    "height" : 60.0,
+    "strokeWidth" : 5.0,
+    "fillColor" : "F5F5F5",
+    "lineColor" : "D3D3D3",
+    "canRotate" : true,
+    "hasCollision" : true,
+    "initialAngle" : 0.0
+  }, {
+    "name" : "Triangle",
+    "x" : 33800.0,
+    "y" : 850.0,
+    "width" : 300.0,
+    "height" : 60.0,
+    "strokeWidth" : 5.0,
+    "fillColor" : "F5F5F5",
+    "lineColor" : "D3D3D3",
+    "canRotate" : true,
+    "hasCollision" : true,
+    "initialAngle" : 0.0
+  }, {
+    "name" : "Rectangle",
+    "x" : 34300.0,
+    "y" : 850.0,
+    "width" : 300.0,
+    "height" : 30.0,
+    "strokeWidth" : 5.0,
+    "fillColor" : "F5F5F5",
+    "lineColor" : "D3D3D3",
+    "canRotate" : true,
+    "hasCollision" : true,
+    "initialAngle" : 0.0
+  }, {
+    "name" : "Triangle",
+    "x" : 34800.0,
+    "y" : 850.0,
+    "width" : 300.0,
+    "height" : 60.0,
+    "strokeWidth" : 5.0,
+    "fillColor" : "F5F5F5",
+    "lineColor" : "D3D3D3",
+    "canRotate" : true,
+    "hasCollision" : true,
+    "initialAngle" : 0.0
+  }, {
+    "name" : "Triangle",
+    "x" : 35300.0,
+    "y" : 850.0,
+    "width" : 300.0,
+    "height" : 60.0,
+    "strokeWidth" : 5.0,
+    "fillColor" : "F5F5F5",
+    "lineColor" : "D3D3D3",
+    "canRotate" : true,
+    "hasCollision" : true,
+    "initialAngle" : 0.0
+  }, {
+    "name" : "Triangle",
+    "x" : 35760.0,
+    "y" : 758.0,
+    "width" : 300.0,
+    "height" : 60.0,
+    "strokeWidth" : 5.0,
+    "fillColor" : "F5F5F5",
+    "lineColor" : "D3D3D3",
+    "canRotate" : true,
+    "hasCollision" : true,
+    "initialAngle" : 0.0
+  }, {
+    "name" : "Triangle",
+    "x" : 36343.53,
+    "y" : 747.02,
+    "width" : 200.0,
+    "height" : 60.0,
+    "strokeWidth" : 5.0,
+    "fillColor" : "F5F5F5",
+    "lineColor" : "D3D3D3",
+    "canRotate" : true,
+    "hasCollision" : true,
+    "initialAngle" : 0.0
+  }, {
+    "name" : "Rectangle",
+    "x" : 36665.53,
+    "y" : 797.02,
+    "width" : 300.0,
+    "height" : 300.0,
+    "strokeWidth" : 5.0,
+    "fillColor" : "F5F5F5",
+    "lineColor" : "D3D3D3",
+    "canRotate" : true,
+    "hasCollision" : true,
+    "initialAngle" : 0.0
+  }, {
+    "name" : "Flag",
+    "x" : 32148.25,
+    "y" : 847.0,
+    "canRotate" : false,
+    "initialAngle" : 0.0,
+    "hasCollision" : false
+  }, {
+    "name" : "Flag",
+    "x" : 36816.59,
+    "y" : 794.02,
+    "canRotate" : false,
+    "initialAngle" : 0.0,
+    "hasCollision" : false
+  }, {
+    "name" : "Text",
+    "x" : 36863.09,
+    "y" : 501.8,
+    "text" : "Still under development. Please wait until it is complete.",
+    "fontSize" : 24.0,
+    "fontFamily" : "Arial",
+    "color" : "FFFFFF"
   } ]
 }

@@ -8,6 +8,13 @@ export type Vector = {
   y: number;
 };
 
+export type MaterialEffect =
+  | "damage"
+  | "speed"
+  | "ice"
+  | "trampoline"
+  | "transparent";
+
 export type BlockGeometry =
   | {
       type: "polygon";
@@ -42,6 +49,7 @@ export abstract class Block extends Model {
   private readonly initialPosition: Vector;
   private readonly initialAngle: number;
   private movementController: MovementController | null;
+  private materialEffect: MaterialEffect | null;
 
   constructor(
     x: number,
@@ -65,6 +73,7 @@ export abstract class Block extends Model {
     this.initialPosition = { x, y };
     this.initialAngle = initialAngle;
     this.movementController = null;
+    this.materialEffect = null;
 
     this.shape = new Container();
     this.shape.addChild(graphics);
@@ -369,5 +378,14 @@ export abstract class Block extends Model {
 
   getHasCollision(): boolean {
     return this.hasCollision;
+  }
+
+  getMaterialEffect(): MaterialEffect | null {
+    return this.materialEffect;
+  }
+
+  setMaterialEffect(effect: MaterialEffect, alpha = 1): void {
+    this.shape.alpha = effect === "transparent" ? alpha : 1;
+    this.materialEffect = effect;
   }
 }

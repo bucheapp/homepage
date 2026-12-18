@@ -90,6 +90,12 @@ const HomePage = () => {
           <h2 className="section-title">
             Game<span>.</span>
           </h2>
+          <p className="game-description">
+            軽く作ったゲームです。是非クリアしてみてください。
+            ゲーム単体は
+            <a href="/games/homepagegame">ここ</a>
+            にあります。
+          </p>
         </div>
 
         <div className="game-container">
@@ -136,7 +142,7 @@ function App() {
     <BrowserRouter>
       <Routes>
         <Route
-          path="/homepagegame"
+          path="/games/homepagegame"
           element={
             <div className="game-only">
               <GameCanvas />
