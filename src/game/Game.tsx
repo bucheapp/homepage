@@ -439,7 +439,10 @@ const Game = () => {
         resize();
 
         const initialPlayerPosition = player.getWorldPosition();
-        const resetGame = (fromBeginning = false) => {
+        const resetGame = (
+          fromBeginning = false,
+          preserveCheckpointData = false
+        ) => {
           selectedBlock?.holdAngle();
           selectedBlock = null;
           completed = false;
@@ -449,7 +452,9 @@ const Game = () => {
           if (fromBeginning) {
             activeCheckpointId = null;
             savedCheckpointFlag = null;
-            window.localStorage.removeItem(CHECKPOINT_STORAGE_KEY);
+            if (!preserveCheckpointData) {
+              window.localStorage.removeItem(CHECKPOINT_STORAGE_KEY);
+            }
           }
 
           for (const block of blocks) {
@@ -483,10 +488,7 @@ const Game = () => {
           setIsPaused(false);
         };
         startHandlerRef.current = () => {
-          resetGame(true);
-          visitedCheckpointIds.clear();
-          window.localStorage.removeItem(VISITED_CHECKPOINTS_STORAGE_KEY);
-          setAvailableCheckpointIds([]);
+          resetGame(true, true);
           paused = false;
           setIsPaused(false);
         };
@@ -694,7 +696,7 @@ const Game = () => {
         onClick={() => pauseHandlerRef.current()}
         disabled={isPaused || isComplete}
       >
-        一時停止
+        Pause
       </button>
       {isPaused && (
         <div
@@ -704,7 +706,7 @@ const Game = () => {
           aria-labelledby="game-pause-title"
         >
           <div className="game-pause-card">
-            <h2 id="game-pause-title">一時停止</h2>
+            <h2 id="game-pause-title">Pause</h2>
             <section
               className="game-checkpoints"
               aria-labelledby="game-checkpoints-title"
