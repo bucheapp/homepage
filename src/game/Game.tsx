@@ -120,8 +120,10 @@ const writeStoredValue = async (
   );
 };
 
-const readCheckpointId = async (): Promise<number | null> => {
-  const storedValue = await readStoredValue(CHECKPOINT_STORAGE_KEY);
+const readCheckpointId = async (
+  storageKey: string
+): Promise<number | null> => {
+  const storedValue = await readStoredValue(storageKey);
   if (storedValue === null) return null;
 
   const id = Number(storedValue);
@@ -132,8 +134,8 @@ const readCheckpointId = async (): Promise<number | null> => {
   return id;
 };
 
-const saveCheckpoint = (id: number): Promise<void> =>
-  writeStoredValue(CHECKPOINT_STORAGE_KEY, String(id));
+const saveCheckpoint = (id: number, storageKey: string): Promise<void> =>
+  writeStoredValue(storageKey, String(id));
 
 const isCheckpointIdArray = (value: unknown): value is number[] =>
   Array.isArray(value) &&
@@ -142,8 +144,10 @@ const isCheckpointIdArray = (value: unknown): value is number[] =>
       typeof id === "number" && Number.isSafeInteger(id) && id >= 1
   );
 
-const readVisitedCheckpointIds = async (): Promise<number[]> => {
-  const storedValue = await readStoredValue(VISITED_CHECKPOINTS_STORAGE_KEY);
+const readVisitedCheckpointIds = async (
+  storageKey: string
+): Promise<number[]> => {
+  const storedValue = await readStoredValue(storageKey);
   if (storedValue === null) return [];
 
   const ids: unknown = JSON.parse(storedValue);
@@ -154,22 +158,29 @@ const readVisitedCheckpointIds = async (): Promise<number[]> => {
   return [...new Set(ids)];
 };
 
-const saveVisitedCheckpointIds = (ids: number[]): Promise<void> =>
-  writeStoredValue(VISITED_CHECKPOINTS_STORAGE_KEY, JSON.stringify(ids));
+const saveVisitedCheckpointIds = (
+  ids: number[],
+  storageKey: string
+): Promise<void> => writeStoredValue(storageKey, JSON.stringify(ids));
 
-const saveCheckpointSafely = (id: number): void => {
-  void saveCheckpoint(id).catch((error: unknown) => {
+const saveCheckpointSafely = (id: number, storageKey: string): void => {
+  void saveCheckpoint(id, storageKey).catch((error: unknown) => {
     console.error("Failed to encrypt and save checkpoint:", error);
   });
 };
 
-const saveVisitedCheckpointsSafely = (ids: number[]): void => {
-  void saveVisitedCheckpointIds(ids).catch((error: unknown) => {
+const saveVisitedCheckpointsSafely = (
+  ids: number[],
+  storageKey: string
+): void => {
+  void saveVisitedCheckpointIds(ids, storageKey).catch((error: unknown) => {
     console.error("Failed to encrypt and save visited checkpoints:", error);
   });
 };
 
 const Game = () => {
+  const isExtraStage =
+    new URLSearchParams(window.location.search).get("extra") === "true";
   const containerRef = useRef<HTMLDivElement>(null);
   const restartHandlerRef = useRef<() => void>(() => {});
   const pauseHandlerRef = useRef<() => void>(() => {});
@@ -205,14 +216,20 @@ const Game = () => {
       app = pixiApp;
 
       try {
-        const loadedObjects = await loadMap();
+        const checkpointStorageKey = isExtraStage
+          ? `${CHECKPOINT_STORAGE_KEY}_extra`
+          : CHECKPOINT_STORAGE_KEY;
+        const visitedCheckpointsStorageKey = isExtraStage
+          ? `${VISITED_CHECKPOINTS_STORAGE_KEY}_extra`
+          : VISITED_CHECKPOINTS_STORAGE_KEY;
+        const loadedObjects = await loadMap(isExtraStage);
         gameObjects.push(...loadedObjects);
         blocks.push(
           ...loadedObjects.filter(
             (gameObject): gameObject is Block => gameObject instanceof Block
           )
         );
-        const checkpointId = await readCheckpointId();
+        const checkpointId = await readCheckpointId(checkpointStorageKey);
 
         await pixiApp.init({
           width: GAME_SIZE.width,
@@ -258,12 +275,12 @@ const Game = () => {
           console.warn(
             `Checkpoint ${checkpointId} is not present in the loaded map; starting from the beginning.`
           );
-          window.localStorage.removeItem(CHECKPOINT_STORAGE_KEY);
+          window.localStorage.removeItem(checkpointStorageKey);
         }
         let activeCheckpointId =
           savedCheckpointFlag?.getCheckpointId() ?? null;
         const storedVisitedCheckpointIds = new Set(
-          await readVisitedCheckpointIds()
+          await readVisitedCheckpointIds(visitedCheckpointsStorageKey)
         );
         const visitedCheckpointIds = new Set(
           flags
@@ -283,7 +300,10 @@ const Game = () => {
             (id) => !storedVisitedCheckpointIds.has(id)
           )
         ) {
-          await saveVisitedCheckpointIds(initialVisitedCheckpointIds);
+          await saveVisitedCheckpointIds(
+            initialVisitedCheckpointIds,
+            visitedCheckpointsStorageKey
+          );
         }
 
         const player = new Player();
@@ -323,16 +343,63 @@ const Game = () => {
         };
 
         const updateBackground = () => {
+          backgroundPattern.clear()
+            .rect(0, 0, GAME_SIZE.width, GAME_SIZE.height)
+            .fill("#111827");
+
+          if (isExtraStage) {
+            const radius = BACKGROUND_SPACING / 2;
+            const horizontalSpacing = Math.sqrt(3) * radius;
+            const verticalSpacing = 1.5 * radius;
+            const firstRow = Math.floor(worldScroll.y / verticalSpacing) - 1;
+            const lastRow =
+              Math.ceil(
+                (worldScroll.y + GAME_SIZE.height) / verticalSpacing
+              ) + 1;
+
+            for (let row = firstRow; row <= lastRow; row++) {
+              const centerY = row * verticalSpacing - worldScroll.y;
+              const rowOffset = row % 2 === 0 ? 0 : horizontalSpacing / 2;
+              const firstColumn =
+                Math.floor((worldScroll.x - rowOffset) / horizontalSpacing) -
+                1;
+              const lastColumn =
+                Math.ceil(
+                  (worldScroll.x + GAME_SIZE.width - rowOffset) /
+                  horizontalSpacing
+                ) + 1;
+
+              for (
+                let column = firstColumn;
+                column <= lastColumn;
+                column++
+              ) {
+                const centerX =
+                  column * horizontalSpacing + rowOffset - worldScroll.x;
+                for (let vertex = 0; vertex < 6; vertex++) {
+                  const angle = -Math.PI / 2 + vertex * Math.PI / 3;
+                  const pointX = centerX + radius * Math.cos(angle);
+                  const pointY = centerY + radius * Math.sin(angle);
+                  if (vertex === 0) {
+                    backgroundPattern.moveTo(pointX, pointY);
+                  } else {
+                    backgroundPattern.lineTo(pointX, pointY);
+                  }
+                }
+                backgroundPattern
+                  .closePath()
+                  .stroke({ color: 0xffffff, alpha: 0.13, width: 1 });
+              }
+            }
+            return;
+          }
+
           const offsetX =
             ((-worldScroll.x % BACKGROUND_SPACING) + BACKGROUND_SPACING) %
             BACKGROUND_SPACING;
           const offsetY =
             ((-worldScroll.y % BACKGROUND_SPACING) + BACKGROUND_SPACING) %
             BACKGROUND_SPACING;
-
-          backgroundPattern.clear()
-            .rect(0, 0, GAME_SIZE.width, GAME_SIZE.height)
-            .fill("#111827");
 
           for (
             let x = offsetX - BACKGROUND_SPACING;
@@ -438,7 +505,6 @@ const Game = () => {
         resizeObserver.observe(element);
         resize();
 
-        const initialPlayerPosition = player.getWorldPosition();
         const resetGame = (
           fromBeginning = false,
           preserveCheckpointData = false
@@ -453,7 +519,7 @@ const Game = () => {
             activeCheckpointId = null;
             savedCheckpointFlag = null;
             if (!preserveCheckpointData) {
-              window.localStorage.removeItem(CHECKPOINT_STORAGE_KEY);
+              window.localStorage.removeItem(checkpointStorageKey);
             }
           }
 
@@ -465,10 +531,15 @@ const Game = () => {
             flag.setActive(flag.getCheckpointId() === activeCheckpointId);
           }
 
-          const resetPosition = savedCheckpointFlag
-            ? savedCheckpointFlag.getCheckpointPosition(player.getRadius())
-            : initialPlayerPosition;
-          player.reset(resetPosition);
+          if (savedCheckpointFlag) {
+            player.reset(
+              savedCheckpointFlag.getCheckpointPosition(player.getRadius())
+            );
+          } else if (fromBeginning) {
+            player.resetToStartPosition();
+          } else {
+            player.reset();
+          }
           const playerWorldPosition = player.getWorldPosition();
           const playerScreenPosition = player.getScreenPosition();
           worldScroll.x = playerWorldPosition.x - playerScreenPosition.x;
@@ -500,7 +571,7 @@ const Game = () => {
 
           activeCheckpointId = targetCheckpointId;
           savedCheckpointFlag = targetFlag;
-          saveCheckpointSafely(targetCheckpointId);
+          saveCheckpointSafely(targetCheckpointId, checkpointStorageKey);
           resetGame();
           paused = false;
           setIsPaused(false);
@@ -615,13 +686,19 @@ const Game = () => {
                 (a, b) => a - b
               );
               setAvailableCheckpointIds(visitedIds);
-              saveVisitedCheckpointsSafely(visitedIds);
+              saveVisitedCheckpointsSafely(
+                visitedIds,
+                visitedCheckpointsStorageKey
+              );
               for (const checkpointFlag of flags) {
                 checkpointFlag.setActive(
                   checkpointFlag === flag
                 );
               }
-              saveCheckpointSafely(flag.getCheckpointId());
+              saveCheckpointSafely(
+                flag.getCheckpointId(),
+                checkpointStorageKey
+              );
             }
           }
 
@@ -679,7 +756,7 @@ const Game = () => {
         app = null;
       }
     };
-  }, []);
+  }, [isExtraStage]);
 
   return (
     <div className="game-root">
@@ -748,7 +825,20 @@ const Game = () => {
           <div className="game-complete-card">
             <span className="game-complete-eyebrow">GOAL!</span>
             <h2>ゲームクリア！</h2>
-            <p>おめでとうございます。最後までプレイしてくれてありがとう！</p>
+            <p>
+              おめでとうございます。最後までプレイしてくれてありがとう！
+              {!isExtraStage && (
+                <>
+                  <br />
+                  {/*<a
+                    className="game-extra-link"
+                    href="/games/homepagegame?extra=true"
+                  >
+                    まだ満足しない人はextraステージをクリアしてみてください。
+                  </a>*/}
+                </>
+              )}
+            </p>
             <button
               type="button"
               onClick={() => restartHandlerRef.current()}

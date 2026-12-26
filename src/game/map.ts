@@ -26,13 +26,12 @@ import { TextBlock } from "./shape/text_block";
 import type { Model } from "./model";
 import { DEBUG_SETTINGS } from "./settings";
 
-export const loadMap = async (): Promise<Model[]> => {
-  const response = await fetch(
-    `${import.meta.env.BASE_URL}resource/map.json`
-  );
+export const loadMap = async (isExtraStage = false): Promise<Model[]> => {
+  const mapFileName = isExtraStage ? "map_extra.json" : "map.json";
+  const response = await fetch(`${import.meta.env.BASE_URL}resource/${mapFileName}`);
 
   if (!response.ok) {
-    throw new Error("Failed to load map.json");
+    throw new Error(`Failed to load ${mapFileName}`);
   }
 
   const data = await response.json();

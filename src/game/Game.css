@@ -185,6 +185,14 @@
   line-height: 1.8;
 }
 
+.game-extra-link {
+  color: #86efac;
+}
+
+.game-extra-link:hover {
+  color: #bbf7d0;
+}
+
 .game-complete-card button {
   padding: 11px 20px;
   border: 0;

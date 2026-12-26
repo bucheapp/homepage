@@ -28,6 +28,7 @@ export class Player extends Model {
   private radius: number;
   private worldPosition: Vector;
   private readonly initialWorldPosition: Vector;
+  private readonly startScreenPosition: Vector;
   private velocity: Vector;
   private angularVelocity: number;
 
@@ -46,6 +47,7 @@ export class Player extends Model {
 
     const screenX = GAME_SIZE.width / 2;
     const screenY = GAME_SIZE.height - blank - height / 2;
+    this.startScreenPosition = { x: screenX, y: screenY };
     const worldPosition = startPosition ?? (DEBUG_SETTINGS.debug_mode
       ? DEBUG_SETTINGS.position
       : { x: screenX, y: screenY });
@@ -236,6 +238,10 @@ export class Player extends Model {
     this.angularVelocity = 3;
     this.angle = 0;
     this.shape.rotation = 0;
+  }
+
+  resetToStartPosition(): void {
+    this.reset(this.startScreenPosition);
   }
 
   private integrateRotation(deltaSeconds: number): void {
